@@ -13,3 +13,4 @@ push.py
 getlog.sh
 peek.sh
 sync.py
+*_best.pt
