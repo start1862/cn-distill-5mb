@@ -49,29 +49,50 @@ def build_texts(raw_dir, limit=600000, seed=0):
     return items
 
 def make_stream(items, block, cache_path, max_tokens=9000000):
-    if os.path.exists(cache_path):
+    if os.path.exists(cache_path) and os.path.exists(cache_path + '.starts'):
         a = torch.load(cache_path)
-        print('[data] cache', a.shape, flush=True)
-        return a.long()
+        print('[data] cache probe', a.shape, flush=True)
     parts = []
+    starts = []
+    cur = 0
     for tag, q, a in items:
-        qb = q.replace('\n', ' ').encode('utf-8')[:400]
-        ab = a.replace('\n', ' ').encode('utf-8')[:700]
+        qb = q.replace(chr(10), ' ').encode('utf-8')[:60]
+        ab = a.replace(chr(10), ' ').encode('utf-8')[:120]
         seg = [BOS, USER]
         seg += list(qb)
         seg.append(BOT)
         seg += list(ab)
         seg.append(EOS)
+        starts.append(cur)
+        cur += len(seg)
         parts.append(torch.tensor(seg, dtype=torch.long))
         if len(parts) % 150000 == 0:
             print('[data] enc', len(parts), flush=True)
     print('[data] total docs', len(parts), flush=True)
-    a = torch.cat(parts)
+    stream = torch.cat(parts)
     del parts
-    a = a[:max_tokens]
-    print('[data] stream', a.shape, flush=True)
-    torch.save(a[:1000], cache_path)
-    return a
+    stream = stream[:max_tokens]
+    starts = [x for x in starts if x + 8 < stream.numel()]
+    print('[data] stream', stream.shape, 'docs', len(starts), flush=True)
+    torch.save(stream, cache_path)
+    torch.save(torch.tensor(starts, dtype=torch.long), cache_path + '.starts')
+    return stream, starts
+
+def sample_doc_batch(stream, starts, block, bs, gen):
+    """从每条对话的起点取样，保证窗口包含 用户提问 + 助手回答"""
+    n = len(starts)
+    pick = torch.randint(0, n, (bs,), generator=gen).tolist()
+    xs, ys = [], []
+    total = stream.numel()
+    for i in pick:
+        s0 = starts[i]
+        seg = stream[s0:s0 + block + 1]
+        if seg.numel() < block + 1:
+            pad = block + 1 - seg.numel()
+            seg = torch.cat([seg, torch.full((pad,), PAD, dtype=torch.long)])
+        xs.append(seg[:-1])
+        ys.append(seg[1:])
+    return torch.stack(xs), torch.stack(ys)
 
 def sample_batch(stream, block, bs, gen, device=None):
     n = stream.numel()

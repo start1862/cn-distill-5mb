@@ -11,9 +11,9 @@ except Exception:
     store = None
 
 STAGES = {
-    'teacher': dict(d=256, nh=8, nl=4, block=128, bs=32, lr=1e-3, steps=20000, wd=0.1),
-    's1':      dict(d=256, nh=8, nl=2, block=128, bs=32, lr=6e-4, steps=6000, wd=0.1),
-    's2':      dict(d=192, nh=6, nl=2, block=128, bs=32, lr=5e-4, steps=6000, wd=0.1),
+    'teacher': dict(d=256, nh=8, nl=4, block=192, bs=32, lr=1e-3, steps=20000, wd=0.1),
+    's1':      dict(d=256, nh=8, nl=2, block=192, bs=32, lr=6e-4, steps=6000, wd=0.1),
+    's2':      dict(d=192, nh=6, nl=2, block=192, bs=32, lr=5e-4, steps=6000, wd=0.1),
 }
 
 def get_args():
@@ -42,10 +42,13 @@ def main():
     print('[cfg]', a.stage, cfg, 'steps=', steps, flush=True)
 
     items = D.build_texts(a.raw, limit=(2000 if a.smoke else 600000))
-    stream = D.make_stream(items, cfg['block'], os.path.join(a.out, 'stream.pt'),
-                           max_tokens=(200000 if a.smoke else 3000000))
+    stream, starts = D.make_stream(items, cfg['block'], os.path.join(a.out, 'stream.pt'),
+                           max_tokens=(200000 if a.smoke else 9000000))
     del items
-    tr, va = D.split_stream(stream, cfg['block'])
+    n_train = int(len(starts) * 0.98)
+    tr_starts = starts[:n_train]
+    tr = stream
+    va = stream[-cfg['block'] * 40:]
     vb = D.val_batches(va, cfg['block'], 20)
     print('[data] train_tokens', tr.numel(), flush=True)
 
@@ -65,7 +68,7 @@ def main():
         lr = lr_at(step, steps, cfg['lr'])
         for g in opt.param_groups:
             g['lr'] = lr
-        x, y = D.sample_batch(tr, cfg['block'], cfg['bs'], gen)
+        x, y = D.sample_doc_batch(tr, tr_starts, cfg['block'], cfg['bs'], gen)
         _, loss = model(x, y)
         opt.zero_grad(set_to_none=True)
         loss.backward()
