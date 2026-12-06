@@ -9,16 +9,21 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install --quiet --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install --quiet --no-cache-dir torch numpy --index-url https://download.pytorch.org/whl/cpu
       - name: fetch
         env:
           GH: ${{ secrets.GH_PAT }}
         run: |
-          curl -s -L --retry 3 -H "Authorization: Bearer $GH" "https://api.github.com/repos/start1862/cn-distill-5mb/actions/artifacts/15920317492/zip" -o t.zip
-          ls -l t.zip
+          curl -s -L --retry 3 -H "Authorization: Bearer $GH" "https://api.github.com/repos/start1862/cn-distill-5mb/actions/artifacts/15997334163/zip" -o t.zip
           unzip -o -q t.zip
           ls -l *.pt
       - name: talk
+        env:
+          HARD_LIMIT: '0'
         run: |
+          mkdir -p out
           cd src
-          python sample.py --ckpt ../teacher_best.pt --temp 0.8 --topk 40 --maxn 100
+          python export.py --ckpt ../teacher_best.pt --out ../out --name teacher
+          python sample.py --ckpt ../teacher_best.pt --temp 0.7 --topk 30 --maxn 80
+          echo '=== numpy path ==='
+          python chat_numpy.py ../out/teacher.cwm 你好 你是谁 讲个笑话
