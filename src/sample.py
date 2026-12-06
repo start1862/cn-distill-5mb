@@ -6,8 +6,8 @@ import data as D
 
 def gen(model, q, block, maxn=120, temp=0.8, topk=40, seed=0):
     torch.manual_seed(seed)
-    body = ('\x01' + q.replace('\n', ' ') + '\x01').encode('utf-8')
-    ids = [D.BOS] + list(body)
+    body = q.replace('\n', ' ').encode('utf-8')
+    ids = [D.BOS, D.USER] + list(body) + [D.BOT]
     out = []
     for _ in range(maxn):
         ctx = ids[-block:]

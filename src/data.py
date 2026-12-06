@@ -48,25 +48,24 @@ def build_texts(raw_dir, limit=600000, seed=0):
         print('[data]', tag, n, flush=True)
     return items
 
-def make_stream(items, block, cache_path, max_tokens=3000000):
+def make_stream(items, block, cache_path, max_tokens=9000000):
     if os.path.exists(cache_path):
         a = torch.load(cache_path)
         print('[data] cache', a.shape, flush=True)
         return a.long()
     parts = []
     for tag, q, a in items:
-        qb = ('\x01' + q.replace('\n', ' ') + '\x01').encode('utf-8')
-        ab = a.replace('\n', ' ').encode('utf-8')
-        seg = bytearray()
-        seg += qb
-        seg += ab
-        t = torch.frombuffer(bytearray(seg), dtype=torch.uint8).long()
-        parts.append(torch.tensor([BOS], dtype=torch.long))
-        parts.append(t)
-        parts.append(torch.tensor([EOS], dtype=torch.long))
+        qb = q.replace('\n', ' ').encode('utf-8')[:400]
+        ab = a.replace('\n', ' ').encode('utf-8')[:700]
+        seg = [BOS, USER]
+        seg += list(qb)
+        seg.append(BOT)
+        seg += list(ab)
+        seg.append(EOS)
+        parts.append(torch.tensor(seg, dtype=torch.long))
         if len(parts) % 150000 == 0:
-            print('[data] enc', len(parts) // 3, flush=True)
-    print('[data] total docs', len(parts) // 3, flush=True)
+            print('[data] enc', len(parts), flush=True)
+    print('[data] total docs', len(parts), flush=True)
     a = torch.cat(parts)
     del parts
     a = a[:max_tokens]

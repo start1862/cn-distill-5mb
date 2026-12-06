@@ -55,8 +55,8 @@ def fwd(sd, cfg, idx):
 def answer(sd, cfg, q, maxn=160, temp=0.7, topk=20, seed=None):
     if seed is not None:
         np.random.seed(seed)
-    body = ('\x01' + q.replace('\n', ' ') + '\x01').encode('utf-8')
-    ids = [BOS] + list(np.frombuffer(body, dtype=np.uint8).astype(np.int64))
+    body = q.replace('\n', ' ').encode('utf-8')
+    ids = [BOS, USER] + list(np.frombuffer(body, dtype=np.uint8).astype(np.int64)) + [BOT]
     out = []
     for _ in range(maxn):
         ctx = ids[-cfg['block']:]
