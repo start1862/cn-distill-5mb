@@ -55,7 +55,7 @@ def fwd(sd, cfg, idx):
 def answer(sd, cfg, q, maxn=160, temp=0.7, topk=20, seed=None):
     if seed is not None:
         np.random.seed(seed)
-    body = q.replace('\n', ' ').encode('utf-8')
+    body = q.replace(chr(10), ' ').encode('utf-8')
     ids = [BOS, USER] + list(np.frombuffer(body, dtype=np.uint8).astype(np.int64)) + [BOT]
     out = []
     for _ in range(maxn):
@@ -66,18 +66,15 @@ def answer(sd, cfg, q, maxn=160, temp=0.7, topk=20, seed=None):
             th = np.sort(lg)[-topk]
             lg = np.where(lg < th, -1e30, lg)
         e = np.exp(lg - lg.max())
-        p = e / e.sum()
-        nxt = int(np.random.choice(len(p), p=p))
+        pr = e / e.sum()
+        nxt = int(np.random.choice(len(pr), p=pr))
         if nxt in (EOS, USER, BOS):
             break
-        if nxt >= 256:
-            continue
         if nxt >= 256:
             continue
         ids.append(nxt)
         out.append(nxt)
     return bytes([x for x in out if x < 256]).decode('utf-8', 'ignore')
-
 def main():
     path = sys.argv[1] if len(sys.argv) > 1 else 'out/cnchat.cwm'
     cfg, sd = load(path)
