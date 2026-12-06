@@ -14,7 +14,7 @@ jobs:
         env:
           GH: ${{ secrets.GH_PAT }}
         run: |
-          curl -s -L --retry 3 -H "Authorization: Bearer $GH" "https://api.github.com/repos/start1862/cn-distill-5mb/actions/artifacts/15997334163/zip" -o t.zip
+          curl -s -L --retry 3 -H "Authorization: Bearer $GH" "https://api.github.com/repos/start1862/cn-distill-5mb/actions/artifacts/16005913165/zip" -o t.zip
           unzip -o -q t.zip
           ls -l *.pt
       - name: talk
