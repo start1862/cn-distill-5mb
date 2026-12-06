@@ -1,0 +1,15 @@
+raw/
+out/
+dl/
+artifacts/
+progress/
+__pycache__/
+*.pyc
+ci.py
+trig.py
+mksecret.py
+pusher.py
+push.py
+getlog.sh
+peek.sh
+sync.py

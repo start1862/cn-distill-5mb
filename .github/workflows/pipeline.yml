@@ -1,0 +1,44 @@
+name: pipeline
+on: workflow_dispatch
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: deps
+        run: python -m pip install --quiet --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
+      - name: data
+        run: |
+          mkdir -p raw out
+          curl -sL --retry 3 -o raw/chat.json https://hf-mirror.com/datasets/BelleGroup/generated_chat_0.4M/resolve/main/generated_chat_0.4M.json
+          curl -sL --retry 3 -o raw/cqia.jsonl https://hf-mirror.com/datasets/m-a-p/COIG-CQIA/resolve/main/COIG-CQIA-full.jsonl
+          du -sh raw; ls -la raw
+      - name: teacher
+        run: |
+          cd src
+          python train.py --stage teacher --steps 8000 --out ../out --raw ../raw --threads 8
+      - name: distill-s1
+        run: |
+          cd src
+          python distill.py --stage s1 --teacher ../out/teacher_best.pt --steps 6000 --out ../out --raw ../raw --threads 8
+      - name: distill-s2
+        run: |
+          cd src
+          python distill.py --stage s2 --teacher ../out/s1_last.pt --steps 7000 --out ../out --raw ../raw --threads 8
+      - name: export
+        run: |
+          cd src
+          python export.py --ckpt ../out/s2_last.pt --out ../out --name cnchat
+          ls -la ../out
+      - name: sample
+        run: |
+          cd src
+          python chat_numpy.py ../out/cnchat.cwm '你好' '你是谁' '今天天气真好' '讲个笑话' '我有点累'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cnchat-5mb
+          path: out/cnchat.cwm

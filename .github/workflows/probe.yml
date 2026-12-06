@@ -1,0 +1,15 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - name: cross-artifact-download
+        env:
+          GH: ${{ secrets.GH_PAT }}
+        run: |
+          set -x
+          curl -s -L -H "Authorization: Bearer $GH" "https://api.github.com/repos/start1862/cn-distill-5mb/actions/artifacts/15920317492/zip" -o t.zip
+          ls -l t.zip
+          unzip -o -q t.zip
+          ls -l *.pt

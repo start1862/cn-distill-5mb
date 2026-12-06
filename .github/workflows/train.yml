@@ -1,0 +1,29 @@
+name: train
+on: workflow_dispatch
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: env
+        run: |
+          nproc
+          free -m
+          df -h /
+      - name: deps
+        run: |
+          python -m pip install --quiet --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cpu
+      - name: data
+        run: |
+          mkdir -p raw
+          curl -sL --retry 3 -o raw/chat.json https://hf-mirror.com/datasets/BelleGroup/generated_chat_0.4M/resolve/main/generated_chat_0.4M.json
+          ls -la raw
+      - name: smoke
+        run: |
+          cd src
+          python train.py --stage teacher --smoke --steps 12 --out /tmp/o --raw ../raw --threads 4
+          ls -la /tmp/o

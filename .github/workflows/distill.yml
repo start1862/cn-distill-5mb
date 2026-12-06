@@ -1,0 +1,53 @@
+name: distill
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: s1 or s2
+        required: true
+        default: s1
+      artifact_id:
+        description: artifact id of teacher zip
+        required: true
+      ckpt_name:
+        description: pt filename inside artifact
+        required: true
+        default: teacher_best.pt
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      HB_TOKEN: ${{ secrets.GH_PAT }}
+      HB_REPO: start1862/cn-distill-5mb
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --quiet --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
+      - name: data
+        run: |
+          mkdir -p raw out
+          curl -sL --retry 3 -o raw/chat.json https://hf-mirror.com/datasets/BelleGroup/generated_chat_0.4M/resolve/main/generated_chat_0.4M.json
+          curl -sL --retry 3 -o raw/cqia.jsonl https://hf-mirror.com/datasets/m-a-p/COIG-CQIA/resolve/main/COIG-CQIA-full.jsonl
+          du -sh raw
+      - name: fetch-teacher
+        env:
+          GH: ${{ secrets.GH_PAT }}
+        run: |
+          curl -s -L --retry 3 -H "Authorization: Bearer $GH" "https://api.github.com/repos/start1862/cn-distill-5mb/actions/artifacts/${{ inputs.artifact_id }}/zip" -o /tmp/t.zip
+          ls -l /tmp/t.zip
+          cd /tmp
+          unzip -o -q t.zip
+          ls -l /tmp/*.pt
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp /tmp/${{ inputs.ckpt_name }} "$GITHUB_WORKSPACE/out/"
+          ls -l "$GITHUB_WORKSPACE/out"
+      - name: distill
+        run: |
+          cd src && python distill.py --stage ${{ inputs.stage }} --teacher ../out/${{ inputs.ckpt_name }} --out ../out --raw ../raw --threads 8
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.stage }}-ckpt
+          path: out/${{ inputs.stage }}_last.pt

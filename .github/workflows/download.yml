@@ -1,0 +1,7 @@
+name: dl
+on: workflow_dispatch
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo hello && nproc && free -m
