@@ -56,8 +56,8 @@ def make_stream(items, block, cache_path, max_tokens=9000000):
     starts = []
     cur = 0
     for tag, q, a in items:
-        qb = q.replace(chr(10), ' ').encode('utf-8')[:60]
-        ab = a.replace(chr(10), ' ').encode('utf-8')[:120]
+        qb = q.replace(chr(10), ' ').encode('utf-8')[:80]
+        ab = a.replace(chr(10), ' ').encode('utf-8')[:140]
         seg = [BOS, USER]
         seg += list(qb)
         seg.append(BOT)

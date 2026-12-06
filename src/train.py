@@ -11,9 +11,9 @@ except Exception:
     store = None
 
 STAGES = {
-    'teacher': dict(d=256, nh=8, nl=4, block=192, bs=32, lr=1e-3, steps=20000, wd=0.1),
-    's1':      dict(d=256, nh=8, nl=2, block=192, bs=32, lr=6e-4, steps=6000, wd=0.1),
-    's2':      dict(d=192, nh=6, nl=2, block=192, bs=32, lr=5e-4, steps=6000, wd=0.1),
+    'teacher': dict(d=256, nh=8, nl=4, block=224, bs=32, lr=9e-4, steps=9000, wd=0.1),
+    's1':      dict(d=256, nh=8, nl=3, block=224, bs=32, lr=6e-4, steps=5000, wd=0.1),
+    's2':      dict(d=224, nh=8, nl=3, block=224, bs=32, lr=5e-4, steps=5000, wd=0.1),
 }
 
 def get_args():
