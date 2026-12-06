@@ -28,11 +28,11 @@ jobs:
       - name: talk-torch
         run: |
           cd src
-          python sample.py --ckpt ../teacher_best.pt --temp 0.8 --topk 40 --maxn 100
+          python sample.py --ckpt ../teacher_best.pt --temp 0.75 --topk 40 --maxn 90
       - name: talk-numpy
         run: |
           cd src
-          python chat_numpy.py ../out/teacher.cwm 你好 你是谁 今天天气不错 讲个笑话 我有点累
+          python chat_numpy.py ../out/teacher.cwm 你好 你是谁 今天天气不错 讲个笑话
       - uses: actions/upload-artifact@v4
         with:
           name: teacher-cwm
