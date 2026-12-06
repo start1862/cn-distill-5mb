@@ -20,8 +20,10 @@ def gen(model, q, block, maxn=120, temp=0.8, topk=40, seed=0):
             lg = torch.where(lg < th, torch.full_like(lg, -1e30), lg)
         probs = torch.softmax(lg, dim=-1)
         nxt = int(torch.multinomial(probs, 1).item())
-        if nxt == D.EOS:
+        if nxt in (D.EOS, D.USER, D.BOS):
             break
+        if nxt >= 256:
+            continue
         ids.append(nxt)
         out.append(nxt)
     raw = bytes([b for b in out if b < 256])

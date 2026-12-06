@@ -68,11 +68,15 @@ def answer(sd, cfg, q, maxn=160, temp=0.7, topk=20, seed=None):
         e = np.exp(lg - lg.max())
         p = e / e.sum()
         nxt = int(np.random.choice(len(p), p=p))
-        if nxt == EOS:
+        if nxt in (EOS, USER, BOS):
             break
+        if nxt >= 256:
+            continue
+        if nxt >= 256:
+            continue
         ids.append(nxt)
         out.append(nxt)
-    return bytes(x for x in out).decode('utf-8', 'ignore')
+    return bytes([x for x in out if x < 256]).decode('utf-8', 'ignore')
 
 def main():
     path = sys.argv[1] if len(sys.argv) > 1 else 'out/cnchat.cwm'
