@@ -18,11 +18,13 @@ jobs:
           mkdir -p raw out
           curl -sL --retry 3 -o raw/chat.json https://hf-mirror.com/datasets/BelleGroup/generated_chat_0.4M/resolve/main/generated_chat_0.4M.json
           curl -sL --retry 3 -o raw/cqia.jsonl https://hf-mirror.com/datasets/m-a-p/COIG-CQIA/resolve/main/COIG-CQIA-full.jsonl
+          curl -sL --retry 3 -o raw/belle.json https://hf-mirror.com/datasets/BelleGroup/train_3.5M_CN/resolve/main/train_3.5M_CN.json
+          curl -sL --retry 3 -o raw/firefly.json https://hf-mirror.com/datasets/YeungNLP/firefly-train-1.1M/resolve/main/firefly-train-1.1M.jsonl
           du -sh raw
       - name: train
         run: |
           cd src
-          python train.py --stage teacher --steps 9000 --out ../out --raw ../raw --threads 8
+          python train.py --stage teacher --steps 13000 --out ../out --raw ../raw --threads 8
           python sample.py --ckpt ../out/teacher_best.pt --vocab ../out/vocab.json --temp 0.75 --topk 30 --maxn 80
       - uses: actions/upload-artifact@v4
         with:

@@ -1,24 +1,19 @@
 # -*- coding: utf-8 -*-
-"""极简中文 BPE：把常用汉字/词压成单 token，大幅提升每个 token 的信息量"""
-import json, os, re
+"""中文 BPE：从字节级出发，学到高频词块，压缩率约 3-4 倍"""
+import json
 from collections import Counter
 
-VOCAB_SIZE = 4000
-
-def _split(text):
-    return [c for c in text]
-
-def train_bpe(texts, vocab_size=VOCAB_SIZE, min_freq=3):
-    """学习高频字符对合并规则"""
-    word_freq = Counter()
+def train_bpe(texts, vocab_size=3000, min_freq=5):
+    # 先统计所有字符
+    chars = Counter()
     for t in texts:
-        for ch in t:
-            word_freq[ch] += 1
-    chars = [c for c, n in word_freq.most_common() if n >= min_freq]
-    vocab = {c: i + 4 for i, c in enumerate(chars)}  # 0..3 留给特殊符号
+        chars.update(t)
+    vocab = {}
+    for c, n in chars.most_common():
+        vocab[c] = len(vocab) + 4
+    # 字符对合并：反复找最高频相邻对
+    corpus = [list(t) for t in texts]
     merges = []
-    # 用字符对频率做若干轮合并（教学用简化版）
-    corpus = [list(t) for t in texts[:20000]]
     while len(vocab) < vocab_size:
         pairs = Counter()
         for doc in corpus:
@@ -30,16 +25,24 @@ def train_bpe(texts, vocab_size=VOCAB_SIZE, min_freq=3):
         if cnt < min_freq:
             break
         new = a + b
+        if new in vocab:
+            # 避免重复，跳过这个对继续找
+            break
         merges.append([a, b])
-        vocab[new] = len(vocab)
-        for doc in corpus:
+        vocab[new] = len(vocab) + 4
+        # 就地合并
+        for di in range(len(corpus)):
+            doc = corpus[di]
             i = 0
-            while i < len(doc) - 1:
-                if doc[i] == a and doc[i + 1] == b:
-                    doc[i] = new
-                    del doc[i + 1]
+            out = []
+            while i < len(doc):
+                if i < len(doc) - 1 and doc[i] == a and doc[i + 1] == b:
+                    out.append(new)
+                    i += 2
                 else:
+                    out.append(doc[i])
                     i += 1
+            corpus[di] = out
     return {'vocab': vocab, 'merges': merges}
 
 def encode(piece, text):
@@ -49,15 +52,12 @@ def encode(piece, text):
     n = len(text)
     while i < n:
         best = None
-        for L in (3, 2):
-            if i + L <= n:
-                sub = text[i:i + L]
-                if sub in vocab:
-                    best = sub
-                    break
+        for L in (4, 3, 2):
+            if i + L <= n and text[i:i + L] in vocab:
+                best = text[i:i + L]
+                break
         if best is None:
-            ch = text[i]
-            ids.append(vocab.get(ch, 3))
+            ids.append(vocab.get(text[i], 3))
             i += 1
         else:
             ids.append(vocab[best])
@@ -65,7 +65,9 @@ def encode(piece, text):
     return ids
 
 def decode(piece, ids):
-    inv = {v: k for k, v in piece['vocab'].items()}
+    inv = {}
+    for k, v in piece['vocab'].items():
+        inv[v] = k
     return ''.join(inv.get(i, '') for i in ids)
 
 def save(piece, path):

@@ -42,11 +42,11 @@ def main():
     print('[cfg]', a.stage, cfg, 'steps=', steps, flush=True)
 
     items = D.build_texts(a.raw, limit=(2000 if a.smoke else 600000))
-    piece = D.train_vocab(items, vocab_size=2000)
+    piece = D.train_vocab(items, vocab_size=3000)
     import tok as TK
     TK.save(piece, os.path.join(a.out, 'vocab.json'))
     stream, starts = D.make_stream(items, piece, os.path.join(a.out, 'stream.pt'),
-                           max_tokens=(200000 if a.smoke else 6000000))
+                           max_tokens=(200000 if a.smoke else 16000000))
     del items
     n_train = int(len(starts) * 0.98)
     tr_starts = starts[:n_train]

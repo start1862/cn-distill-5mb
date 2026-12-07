@@ -15,7 +15,7 @@ def _clean(s):
 def build_texts(raw_dir, limit=600000, seed=0):
     random.seed(seed)
     items = []
-    spec = [('cqia', 'cqia.jsonl'), ('chat', 'chat.json'), ('belle', 'belle.json')]
+    spec = [('cqia', 'cqia.jsonl'), ('chat', 'chat.json'), ('belle', 'belle.json'), ('firefly', 'firefly.json')]
     for tag, fn in spec:
         p = os.path.join(raw_dir, fn)
         if not os.path.exists(p):
@@ -31,12 +31,21 @@ def build_texts(raw_dir, limit=600000, seed=0):
                     o = json.loads(line)
                 except Exception:
                     continue
-                q = _clean(o.get('instruction', ''))
-                i = _clean(o.get('input', ''))
-                a = _clean(o.get('output', ''))
+                q = _clean(o.get('instruction') or o.get('question') or '')
+                i = _clean(o.get('input') or '')
+                a = _clean(o.get('output') or o.get('target') or o.get('answer') or '')
+                # firefly 风格：input 即问题，target 是回答
+                if not q and i and a:
+                    q, i = i, ''
                 if i:
                     q = q + '\n' + i
                 if len(q) < 3 or len(a) < 2:
+                    continue
+                bad_mark = ('下列', 'A.', 'B.', 'C.', 'D.', '成语', '出处', '答案为', '选择题', '填空', '阅读理解')
+                if any(m in a[:120] for m in bad_mark):
+                    continue
+                bad_mark = ('下列', 'A.', 'B.', 'C.', 'D.', '成语', '出处', '答案为', '选择题', '填空', '阅读理解')
+                if any(m in a[:120] for m in bad_mark):
                     continue
                 if len(q) > 200 or len(a) > 200:
                     continue
@@ -47,7 +56,7 @@ def build_texts(raw_dir, limit=600000, seed=0):
         print('[data]', tag, n, flush=True)
     return items
 
-def train_vocab(items, vocab_size=2000):
+def train_vocab(items, vocab_size=3000):
     texts = []
     for tag, q, a in items:
         texts.append(q.replace('\n', ' '))
