@@ -1,0 +1,19 @@
+name: bench200m
+on: workflow_dispatch
+jobs:
+  b:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --quiet --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
+      - name: info
+        run: |
+          python -c "import torch,os;print('threads',torch.get_num_threads());print('cpus',os.cpu_count())"
+          free -m | head -2
+          nproc
+      - name: bench
+        run: cd src && python bench.py
