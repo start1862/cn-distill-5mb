@@ -61,7 +61,6 @@ def main():
     if os.path.exists(final):
         relstore.upload(final, ck_name)
 
-    subprocess.run([sys.executable, 'upload_state.py'], check=False)
     trigger_next(chunk_no + 1)
 
 if __name__ == '__main__':
