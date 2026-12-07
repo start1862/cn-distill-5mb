@@ -11,9 +11,9 @@ except Exception:
     store = None
 
 STAGES = {
-    'teacher': dict(d=256, nh=8, nl=4, block=192, bs=32, lr=9e-4, steps=9000, wd=0.1),
-    's1':      dict(d=256, nh=8, nl=3, block=192, bs=32, lr=6e-4, steps=6000, wd=0.1),
-    's2':      dict(d=256, nh=8, nl=3, block=192, bs=32, lr=5e-4, steps=6000, wd=0.1),
+    'teacher': dict(d=1024, nh=16, nl=12, block=384, bs=4, lr=6e-4, steps=200000, wd=0.1),
+    's1':      dict(d=512, nh=8, nl=8, block=384, bs=8, lr=6e-4, steps=30000, wd=0.1),
+    's2':      dict(d=256, nh=8, nl=6, block=384, bs=8, lr=5e-4, steps=20000, wd=0.1),
 }
 
 def get_args():
@@ -25,6 +25,8 @@ def get_args():
     ap.add_argument('--resume', default='')
     ap.add_argument('--smoke', action='store_true')
     ap.add_argument('--threads', type=int, default=4)
+    ap.add_argument('--chunk', type=int, default=0)
+    ap.add_argument('--vocab', type=int, default=32000)
     return ap.parse_args()
 
 def lr_at(step, total, base, warm=200):
@@ -33,18 +35,44 @@ def lr_at(step, total, base, warm=200):
     p = (step - warm) / max(1, total - warm)
     return base * (0.05 + 0.95 * 0.5 * (1 + math.cos(math.pi * p)))
 
+
+def save_ckpt(model, cfg, step, out, stage, last=False, best_val=None):
+    sd = {k: v.to(torch.float16) for k, v in model.state_dict().items()}
+    obj = {'model': sd, 'step': step, 'cfg': cfg}
+    if best_val is not None:
+        obj['val'] = best_val
+    name = stage + ('_last.pt' if last else '_best.pt')
+    path = os.path.join(out, name)
+    torch.save(obj, path)
+    print('[save]', name, 'step', step, os.path.getsize(path) // 1048576, 'MB', flush=True)
+    return path
+
 def main():
     a = get_args()
     torch.set_num_threads(a.threads)
     cfg = dict(STAGES[a.stage])
     steps = a.steps or cfg['steps']
+    if a.chunk:
+        steps = a.chunk
     os.makedirs(a.out, exist_ok=True)
     print('[cfg]', a.stage, cfg, 'steps=', steps, flush=True)
 
     items = D.build_texts(a.raw, limit=(2000 if a.smoke else 600000))
-    piece = D.train_vocab(items, vocab_size=3000)
     import tok as TK
-    TK.save(piece, os.path.join(a.out, 'vocab.json'))
+    vpath = os.path.join(a.out, 'vocab.json')
+    if a.resume:
+        rdir = os.path.dirname(os.path.abspath(a.resume))
+        cand = os.path.join(rdir, 'vocab.json')
+        if os.path.exists(cand) and os.path.abspath(cand) != os.path.abspath(vpath):
+            import shutil
+            shutil.copy(cand, vpath)
+            print('[vocab] reused from', cand, flush=True)
+    if os.path.exists(vpath):
+        piece = TK.load(vpath)
+        print('[vocab] loaded', len(piece['vocab']), flush=True)
+    else:
+        piece = D.train_vocab(items, vocab_size=a.vocab)
+        TK.save(piece, vpath)
     stream, starts = D.make_stream(items, piece, os.path.join(a.out, 'stream.pt'),
                            max_tokens=(200000 if a.smoke else 16000000))
     del items
@@ -97,13 +125,17 @@ def main():
                 torch.save({'model': model.state_dict(), 'step': step, 'cfg': cfg, 'val': vloss},
                            os.path.join(a.out, a.stage + '_best.pt'))
         if step % 2000 == 0 or step == steps:
-            torch.save({'model': model.state_dict(), 'step': step, 'cfg': cfg},
-                       os.path.join(a.out, a.stage + '_last.pt'))
-            print('[save]', a.stage, 'step', step, flush=True)
+            save_ckpt(model, cfg, step, a.out, a.stage, last=True)
     print('[done] best_val', best, flush=True)
-    if store:
-        store.put_file(os.path.join(a.out, a.stage + '_best.pt'), 'artifacts/%s_best.pt' % a.stage)
-
+    final = os.path.join(a.out, a.stage + '_last.pt')
+    if store and os.path.exists(final):
+        store.put_file(final, 'artifacts/%s_last.pt' % a.stage)
+    try:
+        import relstore
+        if os.path.exists(final):
+            relstore.upload(final, '%s_last.pt' % a.stage)
+    except Exception as e:
+        print('[rel] upload err', e, flush=True)
 
 if __name__ == '__main__':
     main()

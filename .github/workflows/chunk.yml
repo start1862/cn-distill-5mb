@@ -1,0 +1,46 @@
+name: chunk
+on:
+  workflow_dispatch:
+    inputs:
+      chunk_no:
+        description: chunk index
+        required: false
+        default: '0'
+      stage:
+        description: stage
+        required: false
+        default: 'teacher'
+      chunk:
+        description: steps per chunk
+        required: false
+        default: '4800'
+jobs:
+  c:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      HB_TOKEN: ${{ secrets.GH_PAT }}
+      HB_REPO: start1862/cn-distill-5mb
+      REL_TAG: ckpt
+      STAGE: ${{ inputs.stage }}
+      CHUNK: ${{ inputs.chunk }}
+      CHUNK_NO: ${{ inputs.chunk_no }}
+      VOCAB: '32000'
+      MAX_CHUNKS: '40'
+      CHUNK_WORKFLOW: chunk.yml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --quiet --no-cache-dir torch numpy --index-url https://download.pytorch.org/whl/cpu
+      - name: data
+        run: |
+          mkdir -p raw out
+          test -s raw/chat.json || curl -sL --retry 3 -o raw/chat.json https://hf-mirror.com/datasets/BelleGroup/generated_chat_0.4M/resolve/main/generated_chat_0.4M.json
+          test -s raw/cqia.jsonl || curl -sL --retry 3 -o raw/cqia.jsonl https://hf-mirror.com/datasets/m-a-p/COIG-CQIA/resolve/main/COIG-CQIA-full.jsonl
+          test -s raw/belle.json || curl -sL --retry 3 -o raw/belle.json https://hf-mirror.com/datasets/BelleGroup/train_3.5M_CN/resolve/main/train_3.5M_CN.json
+          test -s raw/firefly.json || curl -sL --retry 3 -o raw/firefly.json https://hf-mirror.com/datasets/YeungNLP/firefly-train-1.1M/resolve/main/firefly-train-1.1M.jsonl
+          du -sh raw
+      - name: chunk-run
+        run: cd src && python chunk.py
