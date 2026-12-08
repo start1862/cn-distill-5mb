@@ -87,8 +87,14 @@ def main():
     model = MiniLM(vocab_n, cfg['d'], cfg['nh'], cfg['nl'], cfg['block'])
     if a.resume:
         sd = torch.load(a.resume, map_location='cpu')
-        model.load_state_dict(sd['model'])
-        print('[resume]', a.resume, 'step', sd.get('step'), flush=True)
+        msd = sd['model']
+        cur = model.state_dict()
+        mismatch = [k for k in cur if k in msd and tuple(msd[k].shape) != tuple(cur[k].shape)]
+        if mismatch:
+            print('[resume] SKIP shape mismatch', mismatch[:3], flush=True)
+        else:
+            model.load_state_dict(msd)
+            print('[resume]', a.resume, 'step', sd.get('step'), flush=True)
     npar = sum(p.numel() for p in model.parameters())
     print('[model] params', npar, flush=True)
 
