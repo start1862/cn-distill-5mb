@@ -1,60 +1,57 @@
 # -*- coding: utf-8 -*-
-"""中文 BPE（增量合并版）：先按词频合并，避免 O(n^2) 全扫"""
+"""中文词表：一次 n-gram 频率统计，不做迭代合并（O(n) 快）"""
 import json
 from collections import Counter
 
-def train_bpe(texts, vocab_size=32000, min_freq=5, sample=60000):
+SPECIAL = ['<pad>', '<unk>', '<bos>', '<eos>']
+
+def train_bpe(texts, vocab_size=32000, min_freq=8, sample=40000):
     texts = texts[:sample]
+    print('[vocab] building from', len(texts), 'docs', flush=True)
+
+    # 1) 字符级频次
     chars = Counter()
     for t in texts:
         chars.update(t)
-    vocab = {}
-    for c, n in chars.most_common():
-        vocab[c] = len(vocab) + 4
-    base = len(vocab)
-    print('[bpe] base chars', base, flush=True)
+    print('[vocab] distinct chars', len(chars), flush=True)
 
-    # 预切好，之后只在局部做合并
-    corpus = [list(t) for t in texts]
-    merges = []
-    rounds = 0
-    while len(vocab) < vocab_size:
-        pairs = Counter()
-        for doc in corpus:
-            for i in range(len(doc) - 1):
-                pairs[(doc[i], doc[i + 1])] += 1
-        if not pairs:
+    # 2) n-gram 频次（2..5），一次扫描全部累计
+    ngrams = {n: Counter() for n in (2, 3, 4, 5)}
+    for t in texts:
+        L = len(t)
+        for n in (2, 3, 4, 5):
+            c = ngrams[n]
+            for i in range(L - n + 1):
+                c[t[i:i + n]] += 1
+    for n in ngrams:
+        print('[vocab] %d-gram distinct' % n, len(ngrams[n]), flush=True)
+
+    vocab = {}
+    for s in SPECIAL:
+        vocab[s] = len(vocab)
+
+    # 3) 先放高频字符（保证任何字都能编码）
+    for c, _ in chars.most_common():
+        if len(vocab) >= vocab_size:
             break
-        # 一次批量取前 N 个高频对，减少扫描轮数
-        take = min(400, vocab_size - len(vocab))
-        for (a, b), cnt in pairs.most_common(take):
+        vocab.setdefault(c, len(vocab))
+
+    # 4) 按 n 从大到小放 n-gram，长的优先（压缩率高）
+    for n in (5, 4, 3, 2):
+        for g, cnt in ngrams[n].most_common():
+            if len(vocab) >= vocab_size:
+                break
             if cnt < min_freq:
                 break
-            new = a + b
-            if new in vocab:
+            if g in vocab:
                 continue
-            merges.append([a, b])
-            vocab[new] = len(vocab) + 4
-            for di in range(len(corpus)):
-                doc = corpus[di]
-                i = 0
-                out = []
-                hit = False
-                while i < len(doc):
-                    if i < len(doc) - 1 and doc[i] == a and doc[i + 1] == b:
-                        out.append(new)
-                        i += 2
-                        hit = True
-                    else:
-                        out.append(doc[i])
-                        i += 1
-                if hit:
-                    corpus[di] = out
-        rounds += 1
-        if rounds % 3 == 0:
-            print('[bpe] vocab', len(vocab), 'rounds', rounds, flush=True)
-    print('[bpe] final vocab', len(vocab), 'merges', len(merges), 'rounds', rounds, flush=True)
-    return {'vocab': vocab, 'merges': merges}
+            vocab[g] = len(vocab)
+        print('[vocab] after %d-gram size' % n, len(vocab), flush=True)
+        if len(vocab) >= vocab_size:
+            break
+
+    print('[vocab] final', len(vocab), flush=True)
+    return {'vocab': vocab, 'merges': []}
 
 def encode(piece, text):
     vocab = piece['vocab']
@@ -63,12 +60,12 @@ def encode(piece, text):
     n = len(text)
     while i < n:
         best = None
-        for L in (6, 5, 4, 3, 2):
+        for L in (5, 4, 3, 2):
             if i + L <= n and text[i:i + L] in vocab:
                 best = text[i:i + L]
                 break
         if best is None:
-            ids.append(vocab.get(text[i], 3))
+            ids.append(vocab.get(text[i], 1))
             i += 1
         else:
             ids.append(vocab[best])
@@ -76,9 +73,7 @@ def encode(piece, text):
     return ids
 
 def decode(piece, ids):
-    inv = {}
-    for k, v in piece['vocab'].items():
-        inv[v] = k
+    inv = {v: k for k, v in piece['vocab'].items()}
     return ''.join(inv.get(i, '') for i in ids)
 
 def save(piece, path):

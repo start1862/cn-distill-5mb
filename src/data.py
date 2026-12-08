@@ -57,11 +57,14 @@ def build_texts(raw_dir, limit=600000, seed=0):
     return items
 
 def train_vocab(items, vocab_size=3000):
+    sample = list(items)
+    random.shuffle(sample)
+    sample = sample[:30000]
     texts = []
-    for tag, q, a in items:
+    for tag, q, a in sample:
         texts.append(q.replace('\n', ' '))
         texts.append(a.replace('\n', ' '))
-    piece = TK.train_bpe(texts, vocab_size=vocab_size)
+    piece = TK.train_bpe(texts, vocab_size=vocab_size, sample=len(texts))
     print('[data] bpe vocab', len(piece['vocab']), 'merges', len(piece['merges']), flush=True)
     return piece
 

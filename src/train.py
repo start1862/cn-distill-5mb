@@ -57,7 +57,7 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     print('[cfg]', a.stage, cfg, 'steps=', steps, flush=True)
 
-    items = D.build_texts(a.raw, limit=(2000 if a.smoke else 600000))
+    items = D.build_texts(a.raw, limit=(2000 if a.smoke else 200000))
     import tok as TK
     vpath = os.path.join(a.out, 'vocab.json')
     if a.resume:
