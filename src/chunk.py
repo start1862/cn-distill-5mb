@@ -4,7 +4,7 @@ import os, sys, json, subprocess, time
 import relstore
 
 STAGE = os.environ.get('STAGE', 'teacher')
-CHUNK = os.environ.get('CHUNK', '4800')
+CHUNK = os.environ.get('CHUNK', '3000')
 VOCAB = os.environ.get('VOCAB', '16000')
 OUT = os.environ.get('OUT', 'out')
 RAW = os.environ.get('RAW', 'raw')

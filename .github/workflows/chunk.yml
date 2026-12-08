@@ -13,11 +13,11 @@ on:
       chunk:
         description: steps per chunk
         required: false
-        default: '4800'
+        default: '3000'
 jobs:
   c:
     runs-on: ubuntu-latest
-    timeout-minutes: 355
+    timeout-minutes: 358
     env:
       HB_TOKEN: ${{ secrets.GH_PAT }}
       HB_REPO: start1862/cn-distill-5mb
