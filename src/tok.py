@@ -1,19 +1,23 @@
 # -*- coding: utf-8 -*-
-"""中文 BPE：从字节级出发，学到高频词块，压缩率约 3-4 倍"""
+"""中文 BPE（增量合并版）：先按词频合并，避免 O(n^2) 全扫"""
 import json
 from collections import Counter
 
-def train_bpe(texts, vocab_size=3000, min_freq=5):
-    # 先统计所有字符
+def train_bpe(texts, vocab_size=32000, min_freq=5, sample=60000):
+    texts = texts[:sample]
     chars = Counter()
     for t in texts:
         chars.update(t)
     vocab = {}
     for c, n in chars.most_common():
         vocab[c] = len(vocab) + 4
-    # 字符对合并：反复找最高频相邻对
+    base = len(vocab)
+    print('[bpe] base chars', base, flush=True)
+
+    # 预切好，之后只在局部做合并
     corpus = [list(t) for t in texts]
     merges = []
+    rounds = 0
     while len(vocab) < vocab_size:
         pairs = Counter()
         for doc in corpus:
@@ -21,28 +25,35 @@ def train_bpe(texts, vocab_size=3000, min_freq=5):
                 pairs[(doc[i], doc[i + 1])] += 1
         if not pairs:
             break
-        (a, b), cnt = pairs.most_common(1)[0]
-        if cnt < min_freq:
-            break
-        new = a + b
-        if new in vocab:
-            # 避免重复，跳过这个对继续找
-            break
-        merges.append([a, b])
-        vocab[new] = len(vocab) + 4
-        # 就地合并
-        for di in range(len(corpus)):
-            doc = corpus[di]
-            i = 0
-            out = []
-            while i < len(doc):
-                if i < len(doc) - 1 and doc[i] == a and doc[i + 1] == b:
-                    out.append(new)
-                    i += 2
-                else:
-                    out.append(doc[i])
-                    i += 1
-            corpus[di] = out
+        # 一次批量取前 N 个高频对，减少扫描轮数
+        take = min(400, vocab_size - len(vocab))
+        for (a, b), cnt in pairs.most_common(take):
+            if cnt < min_freq:
+                break
+            new = a + b
+            if new in vocab:
+                continue
+            merges.append([a, b])
+            vocab[new] = len(vocab) + 4
+            for di in range(len(corpus)):
+                doc = corpus[di]
+                i = 0
+                out = []
+                hit = False
+                while i < len(doc):
+                    if i < len(doc) - 1 and doc[i] == a and doc[i + 1] == b:
+                        out.append(new)
+                        i += 2
+                        hit = True
+                    else:
+                        out.append(doc[i])
+                        i += 1
+                if hit:
+                    corpus[di] = out
+        rounds += 1
+        if rounds % 3 == 0:
+            print('[bpe] vocab', len(vocab), 'rounds', rounds, flush=True)
+    print('[bpe] final vocab', len(vocab), 'merges', len(merges), 'rounds', rounds, flush=True)
     return {'vocab': vocab, 'merges': merges}
 
 def encode(piece, text):
@@ -52,7 +63,7 @@ def encode(piece, text):
     n = len(text)
     while i < n:
         best = None
-        for L in (4, 3, 2):
+        for L in (6, 5, 4, 3, 2):
             if i + L <= n and text[i:i + L] in vocab:
                 best = text[i:i + L]
                 break
