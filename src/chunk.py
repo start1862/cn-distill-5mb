@@ -5,7 +5,7 @@ import relstore
 
 STAGE = os.environ.get('STAGE', 'teacher')
 CHUNK = os.environ.get('CHUNK', '4800')
-VOCAB = os.environ.get('VOCAB', '32000')
+VOCAB = os.environ.get('VOCAB', '16000')
 OUT = os.environ.get('OUT', 'out')
 RAW = os.environ.get('RAW', 'raw')
 REPO = os.environ.get('HB_REPO', 'start1862/cn-distill-5mb')
@@ -49,7 +49,7 @@ def main():
         log('[chunk] vocab present')
 
     cmd = [sys.executable, 'train.py', '--stage', STAGE, '--steps', CHUNK,
-           '--out', '../' + OUT, '--raw', '../' + RAW, '--threads', '2', '--vocab', VOCAB]
+           '--out', '../' + OUT, '--raw', '../' + RAW, '--threads', '4', '--vocab', VOCAB]
     if resumed:
         cmd += ['--resume', ck_local]
     log('[chunk] run', ' '.join(cmd))

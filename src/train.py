@@ -11,7 +11,7 @@ except Exception:
     store = None
 
 STAGES = {
-    'teacher': dict(d=1024, nh=16, nl=12, block=384, bs=4, lr=6e-4, steps=200000, wd=0.1),
+    'teacher': dict(d=1024, nh=16, nl=12, block=256, bs=4, lr=6e-4, steps=200000, wd=0.1),
     's1':      dict(d=512, nh=8, nl=8, block=384, bs=8, lr=6e-4, steps=30000, wd=0.1),
     's2':      dict(d=256, nh=8, nl=6, block=384, bs=8, lr=5e-4, steps=20000, wd=0.1),
 }

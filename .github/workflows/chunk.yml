@@ -25,7 +25,7 @@ jobs:
       STAGE: ${{ inputs.stage }}
       CHUNK: ${{ inputs.chunk }}
       CHUNK_NO: ${{ inputs.chunk_no }}
-      VOCAB: '32000'
+      VOCAB: '16000'
       MAX_CHUNKS: '40'
       CHUNK_WORKFLOW: chunk.yml
     steps:
