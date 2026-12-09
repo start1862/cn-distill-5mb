@@ -130,8 +130,13 @@ def main():
                 best = vloss
                 torch.save({'model': model.state_dict(), 'step': step, 'cfg': cfg, 'val': vloss},
                            os.path.join(a.out, a.stage + '_best.pt'))
-        if step % 2000 == 0 or step == steps:
-            save_ckpt(model, cfg, step, a.out, a.stage, last=True)
+        if step % 500 == 0 or step == steps:
+            path = save_ckpt(model, cfg, step, a.out, a.stage, last=True)
+            try:
+                import relstore
+                relstore.upload(path, a.stage + '_last.pt')
+            except Exception as e:
+                print('[rel] mid upload err', e, flush=True)
     print('[done] best_val', best, flush=True)
     final = os.path.join(a.out, a.stage + '_last.pt')
     if store and os.path.exists(final):
