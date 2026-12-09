@@ -85,6 +85,7 @@ def main():
 
     vocab_n = 4 + len(piece['vocab'])
     model = MiniLM(vocab_n, cfg['d'], cfg['nh'], cfg['nl'], cfg['block'])
+    base_step = 0
     if a.resume:
         sd = torch.load(a.resume, map_location='cpu')
         msd = sd['model']
@@ -94,7 +95,8 @@ def main():
             print('[resume] SKIP shape mismatch', mismatch[:3], flush=True)
         else:
             model.load_state_dict(msd)
-            print('[resume]', a.resume, 'step', sd.get('step'), flush=True)
+            base_step = int(sd.get('step') or 0)
+            print('[resume]', a.resume, 'global_step', base_step, flush=True)
     npar = sum(p.numel() for p in model.parameters())
     print('[model] params', npar, flush=True)
 
@@ -102,8 +104,9 @@ def main():
     gen = torch.Generator().manual_seed(1234)
     t0 = time.time()
     best = 1e9
-    for step in range(1, steps + 1):
-        lr = lr_at(step, steps, cfg['lr'])
+    for local_step in range(1, steps + 1):
+        step = base_step + local_step
+        lr = lr_at(step, cfg['steps'], cfg['lr'])
         for g in opt.param_groups:
             g['lr'] = lr
         x, y = D.sample_doc_batch(tr, tr_starts, cfg['block'], cfg['bs'], gen)
@@ -115,7 +118,7 @@ def main():
         if step % 100 == 0 or step == steps:
             print('[step %d/%d] loss=%.4f lr=%.2e %.0fs' % (step, steps, loss.item(), lr, time.time() - t0), flush=True)
         if hb and (step % 200 == 0 or step == steps):
-            hb.beat(a.stage, step=step, total=steps, loss=round(loss.item(), 4), sec=round(time.time() - t0))
+            hb.beat(a.stage, step=step, total=cfg['steps'], loss=round(loss.item(), 4), sec=round(time.time() - t0))
         if step % 1000 == 0 or step == steps:
             model.eval()
             tot = 0.0
