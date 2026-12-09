@@ -1,0 +1,25 @@
+name: gpucheck
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: hardware
+        run: |
+          echo "=== CPU ==="
+          nproc; lscpu | head -15
+          echo "=== MEM ==="
+          free -m
+          echo "=== GPU devices ==="
+          ls -l /dev/dri 2>/dev/null || echo 'no /dev/dri'
+          ls /dev/nvidia* 2>/dev/null || echo 'no nvidia devices'
+          echo "=== nvidia-smi ==="
+          which nvidia-smi && nvidia-smi || echo 'nvidia-smi not found'
+          echo "=== lspci ==="
+          lspci 2>/dev/null | head -20 || echo 'no lspci'
+      - name: runner env
+        run: |
+          echo "runner.name=$RUNNER_NAME"
+          echo "runner.os=$RUNNER_OS arch=$RUNNER_ARCH"
+          env | grep -i -E 'gpu|cuda|nvidia' || echo 'no gpu env vars'
