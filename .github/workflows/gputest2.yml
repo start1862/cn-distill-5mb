@@ -1,0 +1,13 @@
+name: gputest2
+on: workflow_dispatch
+jobs:
+  a:
+    runs-on: ubuntu-latest-8-cores
+    timeout-minutes: 10
+    steps:
+      - run: nproc; free -m | head -2; echo LARGE_OK
+  b:
+    runs-on: ubuntu-latest-4-core
+    timeout-minutes: 10
+    steps:
+      - run: nproc; echo FOUR_OK
