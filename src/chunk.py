@@ -4,7 +4,7 @@ import os, sys, json, subprocess, time
 import relstore
 
 STAGE = os.environ.get('STAGE', 'teacher')
-CHUNK = os.environ.get('CHUNK', '3000')
+CHUNK = os.environ.get('CHUNK', '2200')
 VOCAB = os.environ.get('VOCAB', '16000')
 OUT = os.environ.get('OUT', 'out')
 RAW = os.environ.get('RAW', 'raw')
@@ -31,7 +31,27 @@ def trigger_next(chunk_no):
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
     log('[next] dispatch', wf, 'chunk', chunk_no, r.stdout[:120], r.returncode)
 
+def other_running(my_run_id):
+    if not TOKEN:
+        return False
+    out = subprocess.run(['curl', '-s', '-H', 'Authorization: Bearer ' + TOKEN,
+                          '-H', 'Accept: application/vnd.github+json',
+                          'https://api.github.com/repos/%s/actions/runs?status=in_progress&per_page=10' % REPO],
+                         capture_output=True, text=True, timeout=60).stdout
+    try:
+        d = json.loads(out)
+        for r in d.get('workflow_runs', []):
+            if r.get('name') == 'chunk' and str(r.get('id')) != str(my_run_id):
+                return True
+    except Exception:
+        pass
+    return False
+
 def main():
+    my_id = os.environ.get('GITHUB_RUN_ID', '')
+    if other_running(my_id):
+        log('[lock] another chunk run in progress, exit')
+        return
     chunk_no = int(os.environ.get('CHUNK_NO', '0'))
     log('[chunk] no.', chunk_no, 'stage', STAGE, 'steps', CHUNK)
     if chunk_no >= MAX_CHUNKS:
