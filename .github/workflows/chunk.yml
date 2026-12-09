@@ -13,7 +13,7 @@ on:
       chunk:
         description: steps per chunk
         required: false
-        default: '3000'
+        default: '2200'
 jobs:
   c:
     runs-on: ubuntu-latest
